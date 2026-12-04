@@ -1,7 +1,7 @@
 # CNS1001 Contemporary Programming, Project 2
 # Student Budget Tracker
-# Group members: Daniel Leung, Mourique Ritchie, Kanye Taylor
-# Python version: (add the exact version your group uses)
+# Group members: Daniel Leung, Mourique Ritchie, Kanye Taylor, Marquis Forrest
+# Python version: (3.14(64-bit))
 #
 # What it does: a student can log expenses, set a monthly budget and see
 # how much is left. Expenses are saved to expenses.csv and the budget is
@@ -9,8 +9,9 @@
 #
 # Who wrote what:
 #   Kanye   - input validation, view_expenses, search_by_category
-#   Ritchie - main, show_menu, add/edit/delete, save_data, load_data, load_budget
+#   Ritchie - main, show_menu, add/edit/delete, save_data, load_data
 #   Daniel  - set_budget, show_summary, check_budget_warning
+#   Marquis - Pseudocode, load_budget
 
 import csv
 import math
