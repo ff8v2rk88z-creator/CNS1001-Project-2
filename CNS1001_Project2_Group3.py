@@ -5,13 +5,13 @@
 #
 # What it does: a student can log expenses, set a monthly budget and see
 # how much is left. Expenses are saved to expenses.csv and the budget is
-# saved to budget.txt, so both are still there the next time the program runs.
+# saved to budget.txt, so both are still there the next time the program runs
 #
 # Who wrote what:
 #   Kanye   - input validation, view_expenses, search_by_category
 #   Ritchie - main, show_menu, add/edit/delete, save_data, load_data
 #   Daniel  - set_budget, show_summary, check_budget_warning
-#   Marquis - Pseudocode, load_budget
+#   Marquis - Pseudocode, load_budgetd
 
 import csv
 import math
