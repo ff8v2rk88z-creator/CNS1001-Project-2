@@ -1,0 +1,187 @@
+=== SHARED SETUP (top of project.py) ===
+
+IMPORT csv, math, os
+
+SET CATEGORIES = ["Food", "Transport", "Data/Airtime", "School", "Other"]
+SET BASE_FOLDER = folder of this script                // os.path, not hard-coded
+SET FILE_PATH = join(BASE_FOLDER, "expenses.csv")
+SET BUDGET_PATH = join(BASE_FOLDER, "budget.txt")
+SET expenses = empty list        // each item: {description, amount, category}
+SET monthly_budget = 0           // 0 means no budget set yet
+
+
+=== KANYE: VALIDATION ===
+
+FUNCTION get_valid_amount(prompt, allow_blank = False):
+    LOOP forever:
+        ASK user for input using prompt, TRIM spaces
+        IF allow_blank AND input is empty:
+            RETURN nothing (None)          // used by edit_expense to keep the old value
+        TRY convert input to a number
+            IF number is not finite (nan or inf):
+                SHOW "Please enter a valid number"
+            ELIF number <= 0:
+                SHOW "Amount must be greater than zero"
+            ELSE:
+                RETURN number
+        EXCEPT conversion fails:
+            SHOW "Please enter a valid number"
+
+FUNCTION get_valid_choice(prompt, valid_options, allow_blank = False):
+    LOOP forever:
+        ASK user for input using prompt
+        TRIM spaces and change to lowercase     // so "Y" works the same as "y"
+        IF allow_blank AND input is empty:
+            RETURN empty text
+        IF input is in valid_options:
+            RETURN input
+        ELSE:
+            SHOW "Invalid choice. Options: " + valid_options
+
+
+=== RITCHIE: CORE ===
+
+FUNCTION main():
+    CALL load_data()
+    TRY
+        LOOP forever:
+            CALL show_menu()
+            SET choice = get_valid_choice("Choose 1-9: ", ["1".."9"])
+            IF choice is "1": CALL add_expense()
+            ELIF "2": CALL view_expenses()
+            ELIF "3": CALL edit_expense()
+            ELIF "4": CALL delete_expense()
+            ELIF "5": CALL search_by_category()
+            ELIF "6": CALL set_budget()
+            ELIF "7": CALL show_summary()
+            ELIF "8": CALL save_data()
+            ELIF "9":
+                CALL save_data()
+                SHOW "Goodbye"
+                STOP loop
+    EXCEPT user presses Ctrl+C or Ctrl+D:
+        SHOW "Program interrupted. Saving your data first..."
+        CALL save_data()
+
+FUNCTION show_menu():
+    PRINT numbered list of the options above
+
+FUNCTION add_expense():
+    ASK user for description (must not be empty, keep asking until it is)
+    SET amount = get_valid_amount("Amount: ")
+    SHOW categories as numbered list
+    SET pick = get_valid_choice("Category number: ", valid numbers)
+    SET category = CATEGORIES[pick]
+    ADD {description, amount, category} to expenses
+    SHOW "Expense added"
+    CALL check_budget_warning()      // Daniel's helper, see below
+
+FUNCTION edit_expense():
+    IF expenses is empty: SHOW "Nothing to edit"; RETURN
+    CALL view_expenses() with row numbers
+    SET n = get_valid_choice("Which number to edit? ", valid row numbers)
+    ASK for new description (blank = keep old)
+    SET new_amount = get_valid_amount("New amount ", allow_blank = True)
+    IF new_amount is not None: UPDATE amount
+    SHOW categories as numbered list
+    SET new_category = get_valid_choice("New category number ", valid numbers, allow_blank = True)
+    IF new_category is not empty: UPDATE category
+    SHOW "Expense updated"
+    CALL check_budget_warning()      // the new amount might pass the budget
+
+FUNCTION delete_expense():
+    IF expenses is empty: SHOW "Nothing to delete"; RETURN
+    CALL view_expenses() with row numbers
+    SET n = get_valid_choice("Which number to delete? ", valid row numbers)
+    SET confirm = get_valid_choice("Are you sure? (y/n) ", ["y","n"])
+    IF confirm is "y": REMOVE expenses[n]; SHOW "Deleted"
+
+FUNCTION save_data():
+    TRY
+        OPEN FILE_PATH for writing
+        WRITE header row: description, amount, category
+        FOR each expense: WRITE one row
+        OPEN BUDGET_PATH for writing
+        WRITE monthly_budget
+        SHOW "Data saved successfully"
+    EXCEPT file error:
+        SHOW "Could not save: " + error
+
+FUNCTION load_budget():
+    IF BUDGET_PATH does not exist: RETURN
+    TRY
+        OPEN BUDGET_PATH for reading
+        CONVERT contents to a number
+        IF number is finite AND number >= 0: SET monthly_budget = number
+        ELSE: SHOW "Warning: Saved budget was invalid, ignoring it"
+    EXCEPT file error or bad number:
+        SHOW "Could not read saved budget, starting at 0"
+
+FUNCTION load_data():
+    CALL load_budget()
+    IF FILE_PATH does not exist: RETURN      // first run, start empty
+    TRY
+        OPEN FILE_PATH for reading
+        CLEAR expenses
+        FOR each row:
+            TRY
+                CONVERT amount to a number
+                IF amount is not finite OR amount <= 0
+                   OR description is blank OR category is not in CATEGORIES:
+                    REJECT the row
+                ADD {description, amount, category} to expenses
+            EXCEPT bad row: SKIP it and SHOW "Warning: Invalid row skipped"
+    EXCEPT file error:
+        SHOW "Could not load file, starting empty"
+
+
+=== KANYE: VIEW AND SEARCH ===
+
+FUNCTION view_expenses():
+    IF expenses is empty: SHOW "No expenses yet"; RETURN
+    PRINT table header
+    FOR each expense with its row number:
+        IF description is longer than 20 characters: CUT it short and add "..."
+        PRINT number, description, amount (2 decimals), category
+    PRINT total of all amounts
+
+FUNCTION search_by_category():
+    SHOW categories as numbered list
+    SET pick = get_valid_choice("Category number: ", valid numbers)
+    SET category = CATEGORIES[pick]
+    SET matches = expenses where category equals chosen category
+    IF matches is empty: SHOW "No expenses in " + category
+    ELSE:
+        PRINT each match
+        PRINT subtotal for the category
+
+
+=== DANIEL: BUDGET AND SUMMARY ===
+
+FUNCTION set_budget():
+    SET monthly_budget = get_valid_amount("Monthly budget: ")
+    SHOW "Budget set to " + monthly_budget
+    CALL check_budget_warning()              // a lower budget might already be passed
+
+FUNCTION show_summary():
+    IF monthly_budget is 0: SHOW "Set a budget first (option 6)"; RETURN
+    SET totals = dictionary with each category = 0
+    FOR each expense: ADD amount to totals[its category]
+    SET spent = sum of all totals
+    SET remaining = monthly_budget - spent
+    SET percent = spent / monthly_budget * 100
+    PRINT each category and its total
+    PRINT budget, spent, remaining, percent used
+    CALL check_budget_warning()
+
+FUNCTION check_budget_warning():          // helper, used by add, edit, set_budget and show_summary
+    IF monthly_budget is 0: RETURN
+    SET percent = total spent / monthly_budget * 100
+    IF percent >= 100: SHOW "WARNING: You have passed your budget!"
+    ELIF percent >= 80: SHOW "WARNING: You have used 80% of your budget"
+
+
+=== START THE PROGRAM ===
+
+IF this file is run directly:
+    CALL main()
